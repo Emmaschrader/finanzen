@@ -59,6 +59,18 @@ header .lbl,.trio div,.legend{color:#93b4c0}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}
 .legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:var(--c)}
 .status{font-size:13px;color:#93b4c0;margin-top:18px}
+.kto{background:none;border:0;padding:0;text-align:left;color:#93b4c0;font-size:14px;min-height:44px;cursor:pointer}
+.kto b{display:block;font-size:19px;color:#dff1f7;font-weight:600;text-decoration:underline dotted #ff2e7e 2px;text-underline-offset:5px}
+.kto small{display:block;font-size:12px;margin-top:2px}
+.balf{margin-top:16px;padding:16px;border-radius:12px;background:rgba(223,241,247,.08);max-width:440px}
+.balf[hidden]{display:none}
+.balf label{display:block;font-size:14px;color:#93b4c0}
+.balf input[inputmode]{display:block;width:100%;margin-top:4px;min-height:44px;padding:8px 12px;border:1px solid #2c5566;border-radius:10px;background:#021821;color:#dff1f7;font-size:18px}
+.balf .ck{display:flex;gap:10px;align-items:flex-start;margin-top:12px;color:#dff1f7}
+.balf .ck input{width:22px;height:22px;margin:1px 0 0;flex:none;accent-color:#ff2e7e}
+.balf .row2{display:flex;gap:10px;margin-top:14px}
+.balf .row2 button{flex:1;min-height:44px;border-radius:10px;border:0;background:#ff2e7e;color:#fff;font-weight:600}
+.balf .row2 button+button{background:transparent;border:1px solid #2c5566;color:#dff1f7;font-weight:500}
 @media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr)}}
 </style>
 <header class="band"><div class="top">
@@ -66,7 +78,12 @@ header .lbl,.trio div,.legend{color:#93b4c0}
   <div class="mnav"><button class="ib" id="prev" aria-label="Vorheriger Monat">‹</button><b id="mname"></b><button class="ib" id="next" aria-label="Nächster Monat">›</button></div></div>
  <div class="hero">
   <div><div class="lbl" id="leftLbl">Übrig</div><div class="big num" id="left">0,00 €</div>
-   <div class="trio"><div>Einnahmen<b class="num" id="tIn"></b></div><div>Ausgaben<b class="num" id="tOut"></b></div></div></div>
+   <div class="trio"><div>Einnahmen<b class="num" id="tIn"></b></div><div>Ausgaben<b class="num" id="tOut"></b></div><div><button type="button" class="kto" id="ktoBtn">Kontostand<b class="num" id="tBal"></b><small id="balSub"></small></button></div></div>
+   <form class="balf" id="balF" hidden autocomplete="off">
+    <label><span id="balLbl">Kontostand</span><input id="balIn" inputmode="decimal" placeholder="0,00"></label>
+    <label class="ck" id="balCkW"><input type="checkbox" id="balCk" checked><span id="balCkT"></span></label>
+    <div class="row2"><button type="submit">Speichern</button><button type="button" id="balX">Abbrechen</button></div>
+   </form></div>
   <div>
    <div class="meter"><div class="row"><span>Einnahmen</span></div><div class="track" id="inTrack"></div></div>
    <div class="meter"><div class="row"><span>Ausgaben</span><span class="num" id="outPct"></span></div><div class="track" id="outTrack"></div></div>
@@ -206,6 +223,9 @@ function fixedFor(k){const keys=Object.keys(S.fixed||{}).filter(x=>x<=k).sort();
 function totals(){const it=items(),fx=fixedFor(ym);const baby=it.filter(i=>i.t==='b').reduce((a,i)=>a+i.a,0);const out=it.filter(i=>i.t==='e').reduce((a,i)=>a+i.a,0);return{kg:fx.kg,lohn:fx.lohn,baby,out,inc:fx.kg+fx.lohn+baby}}
 function spent(c){return items().filter(i=>i.t==='e'&&i.c===c).reduce((a,i)=>a+i.a,0)}
 function thursdays(k){const y=+k.slice(0,4),m=+k.slice(5)-1,out=[];const d=new Date(y,m,1);while(d.getMonth()===m){if(d.getDay()===4)out.push(ds(d));d.setDate(d.getDate()+1)}return out}
+const nextYm=k=>ds(new Date(+k.slice(0,4),+k.slice(5,7),1)).slice(0,7);
+function net(k){const fx=fixedFor(k);return fx.kg+fx.lohn+(M[k]||[]).reduce((a,i)=>a+(i.t==='b'?i.a:-i.a),0)}
+function startBal(k){const keys=Object.keys(S.bal||{}).filter(x=>x<=k).sort();if(!keys.length)return null;let a=keys[keys.length-1],v=+S.bal[a];while(a<k){v+=net(a);a=nextYm(a)}return v}
 const setStatus=t=>{$('status').textContent=t};
 
 /* Speichern */
@@ -252,6 +272,9 @@ function render(){
  $('left').textContent=f(left);$('left').classList.toggle('neg',left<0);
  $('leftLbl').textContent=left<0?'Im Minus im '+mon:'Übrig im '+mon;
  $('tIn').textContent=f(T.inc);$('tOut').textContent=f(T.out);
+ const sb=startBal(ym);
+ $('tBal').textContent=sb==null?'eintragen':f(sb+T.inc-T.out);
+ $('balSub').textContent=sb==null?'tippen zum Eintragen':'Ende '+mon+' · Start '+f(sb);
  const seg=[['Kindergeld',T.kg,'#dff1f7'],['Arbeitslohn',T.lohn,'#7fc3da'],['Babysitten',T.baby,'#3a8aa6']];
  $('inTrack').innerHTML=T.inc>0?seg.map(s=>`<i style="width:${s[1]/T.inc*100}%;background:${s[2]}"></i>`).join(''):'';
  const op=T.inc>0?T.out/T.inc:(T.out>0?1:0);
@@ -305,11 +328,27 @@ function setMonth(delta){
  const last=ds(new Date(d.getFullYear(),d.getMonth()+1,0));
  $('eDate').min=ym+'-01';$('eDate').max=last;$('eDate').value=ym===todayS.slice(0,7)?todayS:ym+'-01';
  const th=thursdays(ym),past=th.filter(x=>x<=todayS);sel.baby=ym===todayS.slice(0,7)&&past.length?past[past.length-1]:th[0];
- editLim=false;watchMonth();render();
+ editLim=false;$('balF').hidden=true;watchMonth();render();
 }
 function addItem(it){M[ym]=[...items(),it];saveM(ym);render()}
 
 /* Eingaben */
+const curYm=()=>todayS.slice(0,7);
+$('ktoBtn').onclick=()=>{const F=$('balF');if(!F.hidden){F.hidden=true;return}
+ const mon=MN[+ym.slice(5,7)-1],cur=ym===curYm(),fx=fixedFor(ym);
+ $('balLbl').textContent=cur?'Wie viel ist heute auf deinem Konto? (€)':'Kontostand am 1. '+mon+' (€)';
+ $('balCkW').style.display=cur&&(fx.kg+fx.lohn)>0?'':'none';
+ $('balCkT').textContent='Kindergeld'+(fx.lohn?' und Lohn':'')+' für '+mon+' sind schon auf dem Konto';
+ $('balIn').value='';F.hidden=false;$('balIn').focus()};
+$('balX').onclick=()=>{$('balF').hidden=true};
+$('balF').addEventListener('submit',e=>{e.preventDefault();
+ const v=num($('balIn').value);if(!isFinite(v)){toast('Bitte einen Betrag eingeben.');return}
+ let start=v;
+ if(ym===curYm()){const fx=fixedFor(ym);
+  for(const i of items())if(i.d<=todayS)start+=i.t==='b'?-i.a:i.a;
+  if($('balCkW').style.display!=='none'&&$('balCk').checked)start-=fx.kg+fx.lohn}
+ S.bal=Object.assign({},S.bal,{[ym]:r2(start)});saveS();$('balF').hidden=true;render();
+ toast('Kontostand gespeichert. Ab jetzt rechnet die App jeden Monat weiter.')});
 $('prev').onclick=()=>setMonth(-1);$('next').onclick=()=>setMonth(1);
 $('eCats').addEventListener('click',e=>{const b=e.target.closest('[data-c]');if(b){sel.cat=b.dataset.c;render()}});
 $('fExp').addEventListener('submit',e=>{e.preventDefault();
